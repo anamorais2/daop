@@ -169,3 +169,6 @@ run*
 *_graphs
 
 *.npz
+!/run_transfer.py
+!/run_transfer_tests.py
+/transfer_results/
