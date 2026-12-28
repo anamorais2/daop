@@ -1,3 +1,4 @@
+import os
 import torch
 import DA.data_augmentation_albumentations as data_augmentation_albumentations
 import net_models_torch
@@ -6,42 +7,49 @@ import mutations
 import chromosomes
 import train_with_DA
 import evolution_mod_functions
-
 import sl_evaluation_medmnist_val as sl_evaluation_medmnist
 
 ROTNET_DA = [[0, [1.0, 0.2, 0.2, 0.2, 0.2]], [1, [0.5, 0.5, 0.5, 0.5, 0.5]]]
 
+from medmnist import INFO
 
-DATA_FLAG = 'octmnist' # PneumoniaMNIST
-RESNET_FLAG = 'resnet50'
-NUM_CLASSES_MEDMNIST = 4
+DATA_FLAG = os.getenv('DATA_FLAG', 'breastmnist').lower()
+RESNET_FLAG = os.getenv('RESNET_FLAG', 'resnet18').lower()
+if DATA_FLAG not in INFO or INFO[DATA_FLAG]['task'] not in ('binary-class', 'multi-class') or DATA_FLAG.endswith('3d'):
+    raise ValueError('Choose a 2D binary or multi-class MedMNIST dataset')
+if RESNET_FLAG not in ('resnet18', 'resnet50'):
+    raise ValueError('RESNET_FLAG must be resnet18 or resnet50')
+NUM_CLASSES_MEDMNIST = len(INFO[DATA_FLAG]['label'])
+if int(os.getenv('NUM_CLASSES_MEDMNIST', NUM_CLASSES_MEDMNIST)) != NUM_CLASSES_MEDMNIST:
+    raise ValueError('NUM_CLASSES_MEDMNIST does not match the dataset')
+if os.getenv('RANDOM_SEARCH', 'false').lower() not in ('true', 'false'):
+    raise ValueError('RANDOM_SEARCH must be true or false')
+
+RESULTS_BASE_DIR = os.getenv('RESULTS_BASE_DIR', '.')
 
 config = {}
 
-config['random_search'] = False
+config['random_search'] = os.getenv('RANDOM_SEARCH', 'False').lower() == 'true'
 config['debug'] = False
 
 if RESNET_FLAG == 'resnet18':
-    config['model'] = net_models_torch.TrainResNet18Simple 
-    
+    config['model'] = net_models_torch.TrainResNet18Simple
 else:
-    config['model'] = net_models_torch.TrainResNet50Simple 
-
+    config['model'] = net_models_torch.TrainResNet50Simple
 
 import dataset.data_processing_medmnist_val as data_processing_medmnist
-
-
 
 # experiment configs
 if config['random_search'] == True:
     config['base_experiment_name'] = f"VAL_optimize_do_{DATA_FLAG}_{RESNET_FLAG}_RandomSearch"
 else:
     config['base_experiment_name'] = f"VAL_optimize_do_{DATA_FLAG}_{RESNET_FLAG}"
+
 config['experiment_name'] = config['base_experiment_name']
-config['output_csv_folder'] = "VAL_output_csv" + "_" + config['base_experiment_name']
-config['seeds'] = range(5)
+config['output_csv_folder'] = os.path.join(RESULTS_BASE_DIR, "VAL_output_csv_" + config['base_experiment_name'])
+config['seeds'] = range(1, 11)
 config['seed'] = config['seeds'][0]
-config['state_folder'] = "VAL_states"
+config['state_folder'] = os.path.join(RESULTS_BASE_DIR, "VAL_states")
 config['state_file'] = None
 config['load_state'] = state_manager_torch.load_state
 config['save_state'] = state_manager_torch.save_state
@@ -53,7 +61,7 @@ config['dim'] = (28, 28, 1)
 config['num_classes'] = NUM_CLASSES_MEDMNIST
 config['num_classes_downstream'] = config['num_classes']
 config['num_classes_pretext'] = 4
-config['cache_folder'] = f"cache_{DATA_FLAG}_torch"
+config['cache_folder'] = os.path.join(RESULTS_BASE_DIR, f"cache_{DATA_FLAG}_torch")
 config['delete_cache'] = False
 
 # data loading functions
@@ -111,7 +119,7 @@ config['shuffle_dataset'] = True
 config['rotations_on_cuda'] = False
 config['confusion_matrix_config'] = {
      'print_confusion_matrix': True,
-     'confusion_matrix_folder': "output_confusion_matrix",
+     'confusion_matrix_folder': os.path.join(RESULTS_BASE_DIR, "output_confusion_matrix"),
      'confusion_matrix_pretext_file': "confusion_matrix_pretext.txt",
      'confusion_matrix_downstream_file': "confusion_matrix_downstream.txt",
      'num_classes_pretext': config['num_classes_pretext'],

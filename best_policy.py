@@ -36,7 +36,8 @@ def translate_policy(policy_str):
         for i, op in enumerate(operations_list):
             idx = op[0]          # operation index (e.g., 28)
             params = op[1]       # list of parameters
-            prob = params[0]     # first is probability
+            encoded = params[0]
+            prob = 0.1 + 0.8 * encoded
             mags = params[1:]    # rest are magnitudes
 
             # lookup name
@@ -47,7 +48,7 @@ def translate_policy(policy_str):
 
             # pretty print
             print(f"🔹 Operation {i+1}: {name}")
-            print(f"   ↳ Probability: {prob:.1%} (p={prob})")
+            print(f"   ↳ Encoded p={encoded}, application probability q={prob:.3f}")
             print(f"   ↳ Parameters:  {mags}")
             print("-" * 50)
 

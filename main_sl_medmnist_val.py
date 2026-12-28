@@ -1,11 +1,14 @@
 import os
-import sys
+import argparse
 import pandas as pd
 import ast
 import analysis.plot_roc as plot_roc
 import configs.config_base_val as config_base
-#import EA_medmnist_val_RandomSearch as EA
-import EA_medmnist_val as EA
+
+if config_base.config['random_search']:
+    import EA_medmnist_val_RandomSearch as EA
+else:
+    import EA_medmnist_val as EA
 
 
 
@@ -130,11 +133,27 @@ skip_until_run = None
 if __name__ == "__main__":
     config = config_base.config
 
-    try:
-        if len(sys.argv) > 1:
-            config['seeds'] = [int(i) for i in sys.argv[1].split(",")]
-    except:
-        print("Failed to parse seeds from command line arguments")
+    parser = argparse.ArgumentParser(description="Run supervised MedMNIST policy search")
+    parser.add_argument("seeds", nargs="?", help="Comma-separated seed numbers (default 1 to 10)")
+    parser.add_argument("--dry-run", action="store_true", help="Show settings without training")
+    args = parser.parse_args()
+    if args.seeds is not None:
+        try:
+            config['seeds'] = [int(value) for value in args.seeds.split(',')]
+        except ValueError:
+            parser.error('Use comma-separated integers, for example 1,2,3')
+        if any(seed < 0 or seed >= 2**32 for seed in config['seeds']):
+            parser.error('Seeds must be unsigned 32-bit integers')
+    if args.dry_run:
+        count = (config['stop_gen'] - config['start_gen'] + 1) * config['population_size']
+        print(f"Engine: {EA.__name__}")
+        print(f"Dataset: {config['dataset']} ({config['num_classes']} classes)")
+        print(f"Model: {config_base.RESNET_FLAG}")
+        print(f"Seeds: {list(config['seeds'])}")
+        print(f"Evaluations per seed: {count}")
+        print(f"Epochs: {config['epochs']}, batch size: {config['batch_size']}")
+        print(f"CSV directory: {config['output_csv_folder']}")
+        raise SystemExit(0)
 
     for seed in config['seeds']:
         config['seed'] = seed
